@@ -1,0 +1,200 @@
+[
+  {
+    "id": "KPI-001",
+    "name": "Total distance",
+    "class": "distance",
+    "formula": "sum(reconciled_km)",
+    "unit": "km",
+    "source": "distance_ledger",
+    "refresh": "hourly provisional, daily final after reconciliation",
+    "panels": ["kpi-total-km", "fleet-efficiency"],
+    "depends_on_aps": ["AP-013", "AP-020"]
+  },
+  {
+    "id": "KPI-002",
+    "name": "Distance per client",
+    "class": "distance",
+    "formula": "sum(reconciled_km) group by client_id",
+    "unit": "km",
+    "source": "distance_ledger",
+    "refresh": "daily",
+    "panels": ["kpi-client-km", "client-report"],
+    "depends_on_aps": ["AP-013", "AP-020"]
+  },
+  {
+    "id": "KPI-003",
+    "name": "Fuel per km",
+    "class": "efficiency",
+    "formula": "sum(litres) / nullif(sum(reconciled_km), 0)",
+    "unit": "L/km",
+    "source": "fuel_transaction",
+    "refresh": "daily after fuel import",
+    "panels": ["kpi-fuel-per-km", "fleet-efficiency"],
+    "depends_on_aps": ["AP-014"]
+  },
+  {
+    "id": "KPI-004",
+    "name": "Consumption",
+    "class": "efficiency",
+    "formula": "litres / nullif(reconciled_km, 0) * 100",
+    "unit": "L/100km",
+    "source": "fuel_transaction",
+    "refresh": "daily, tank-to-tank only",
+    "panels": ["fleet-efficiency", "vehicle-detail"],
+    "depends_on_aps": ["AP-014"]
+  },
+  {
+    "id": "KPI-005",
+    "name": "Fuel and energy cost per km",
+    "class": "cost",
+    "formula": "(sum(fuel_cost) + sum(energy_cost)) / nullif(sum(reconciled_km), 0)",
+    "unit": "EUR/km",
+    "source": "fuel_transaction",
+    "refresh": "daily, FX snapshot fixed monthly",
+    "panels": ["kpi-cost-per-km", "client-report"],
+    "depends_on_aps": ["AP-014", "AP-021"]
+  },
+  {
+    "id": "KPI-006",
+    "name": "Vehicle utilisation",
+    "class": "utilization",
+    "formula": "sum(booked_hours) / nullif(sum(available_hours), 0) * 100",
+    "unit": "%",
+    "source": "trip",
+    "refresh": "daily",
+    "panels": ["fleet-efficiency", "admin-vehicles"],
+    "depends_on_aps": ["AP-020"]
+  },
+  {
+    "id": "KPI-007",
+    "name": "Deadhead ratio",
+    "class": "utilization",
+    "formula": "sum(deadhead_km) / nullif(sum(reconciled_km), 0) * 100",
+    "unit": "%",
+    "source": "distance_ledger",
+    "refresh": "daily",
+    "panels": ["fleet-efficiency", "ops-board"],
+    "depends_on_aps": ["AP-013", "AP-020"]
+  },
+  {
+    "id": "KPI-008",
+    "name": "Carpool fill rate",
+    "class": "utilization",
+    "formula": "sum(riders) / nullif(sum(seats_offered), 0) * 100",
+    "unit": "%",
+    "source": "carpool_group",
+    "refresh": "daily",
+    "panels": ["carpool-fill", "fleet-efficiency"],
+    "depends_on_aps": ["AP-010", "AP-020"]
+  },
+  {
+    "id": "KPI-009",
+    "name": "On-time arrival",
+    "class": "timeliness",
+    "formula": "sum(on_time_stops) / nullif(sum(stops), 0) * 100",
+    "unit": "%",
+    "source": "trip_stop",
+    "refresh": "hourly",
+    "panels": ["ops-board", "driver-scorecards"],
+    "depends_on_aps": ["AP-018", "AP-020"]
+  },
+  {
+    "id": "KPI-010",
+    "name": "Fairness Gini",
+    "class": "fairness",
+    "formula": "gini(undesirable_score) per fairness_group",
+    "unit": "index 0-1",
+    "source": "quota_ledger",
+    "refresh": "weekly at cycle close",
+    "panels": ["fairness-heatmap"],
+    "depends_on_aps": ["AP-005", "AP-006"]
+  },
+  {
+    "id": "KPI-011",
+    "name": "Night and weekend quota gap",
+    "class": "fairness",
+    "formula": "max(night_count) - min(night_count) per group per cycle",
+    "unit": "shifts",
+    "source": "quota_ledger",
+    "refresh": "weekly at cycle close",
+    "panels": ["fairness-heatmap", "rotation-builder"],
+    "depends_on_aps": ["AP-005", "AP-021"]
+  },
+  {
+    "id": "KPI-012",
+    "name": "Driving burden spread",
+    "class": "fairness",
+    "formula": "max(driver_groups) - min(driver_groups) per period",
+    "unit": "groups",
+    "source": "carpool_group",
+    "refresh": "weekly",
+    "panels": ["fairness-heatmap", "carpool-fill"],
+    "depends_on_aps": ["AP-010"]
+  },
+  {
+    "id": "KPI-013",
+    "name": "Harsh events per 100 km",
+    "class": "safety",
+    "formula": "sum(harsh_events) / nullif(sum(reconciled_km), 0) * 100",
+    "unit": "events/100km",
+    "source": "trip",
+    "refresh": "daily",
+    "panels": ["driver-scorecards"],
+    "depends_on_aps": ["AP-013", "AP-020"]
+  },
+  {
+    "id": "KPI-014",
+    "name": "CO2e emissions",
+    "class": "emissions",
+    "formula": "sum(litres * factor) + sum(kwh * grid_factor)",
+    "unit": "kg CO2e",
+    "source": "fuel_transaction",
+    "refresh": "daily, factors versioned",
+    "panels": ["emissions-panel", "client-report"],
+    "depends_on_aps": ["AP-014", "AP-021"]
+  },
+  {
+    "id": "KPI-015",
+    "name": "Ping freshness p95",
+    "class": "reliability",
+    "formula": "p95(now() - last_ping_at) over active vehicles",
+    "unit": "s",
+    "source": "vehicle_state",
+    "refresh": "every minute",
+    "panels": ["live-map", "ops-health"],
+    "depends_on_aps": ["AP-012", "AP-019"]
+  },
+  {
+    "id": "KPI-016",
+    "name": "Overtime hours",
+    "class": "cost",
+    "formula": "sum(max(0, worked_hours - contract_hours))",
+    "unit": "h",
+    "source": "assignment",
+    "refresh": "weekly",
+    "panels": ["kpi-overtime", "driver-scorecards"],
+    "depends_on_aps": ["AP-020"]
+  },
+  {
+    "id": "KPI-017",
+    "name": "Route plan adherence",
+    "class": "timeliness",
+    "formula": "sum(completed_as_planned) / nullif(sum(routes), 0) * 100",
+    "unit": "%",
+    "source": "route_plan",
+    "refresh": "daily",
+    "panels": ["ops-board", "fleet-efficiency"],
+    "depends_on_aps": ["AP-011", "AP-018"]
+  },
+  {
+    "id": "KPI-018",
+    "name": "Km per vehicle per day",
+    "class": "distance",
+    "formula": "sum(reconciled_km) / nullif(count(distinct vehicle_day), 0)",
+    "unit": "km",
+    "source": "distance_ledger",
+    "refresh": "daily",
+    "panels": ["fleet-efficiency", "admin-vehicles"],
+    "depends_on_aps": ["AP-013", "AP-020"]
+  }
+]

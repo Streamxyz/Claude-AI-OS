@@ -1,0 +1,11 @@
+{
+  "slug": "{{slug}}",
+  "title": "{{title}}",
+  "mode": "ultra",
+  "version": 1,
+  "created": "{{date}}",
+  "brief_sha256": "{{brief_sha256}}",
+  "brief_path": "{{brief_path}}",
+  "skill": "ultra_mode",
+  "skill_version": "{{skill_version}}"
+}

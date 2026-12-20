@@ -1,0 +1,11 @@
+{
+  "slug": "fleet-ops",
+  "title": "Fleet operations: rotating shifts, carpools, live tracking",
+  "mode": "ultra",
+  "version": 1,
+  "created": "2026-12-20",
+  "brief_sha256": "d3d93529e1f78ec3bb47e2f5163faea6232e04d824b17fa976c0e4676d97e9af",
+  "brief_path": "brief.md",
+  "skill": "ultra_mode",
+  "skill_version": "1.0.0"
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "INT-001",
+    "name": "Postgres 16 + PostGIS",
+    "skill": "db-migration",
+    "order": 1,
+    "owns": "system of record: schema, pings, ledgers, rollups, geofences",
+    "consumes": ["02-domain.md", "06-data-realtime.md"],
+    "depends_on": [],
+    "blocking_prompt": false,
+    "deferred_until": null,
+    "fallback": "SQLite + in-memory haversine behind the same repository interface, used in dev and CI",
+    "failure_mode": "no time partitioning above ~50M pings; rollups degrade past 200 ms and the latency budget fails loudly in the drill",
+    "secrets": ["DATABASE_URL"]
+  },
+  {
+    "id": "INT-002",
+    "name": "firebase-integration-rpc",
+    "skill": "firebase-integration-rpc",
+    "order": 3,
+    "owns": "sign-in, sessions, claims (org_id, role, client_ids), storage rules, small config docs",
+    "consumes": ["02-domain.md (tenancy, access matrix)", "06-data-realtime.md (privacy, retention)"],
+    "depends_on": ["INT-001"],
+    "blocking_prompt": true,
+    "deferred_until": "phase P1 (AP-016)",
+    "fallback": "DevAuth provider with seeded orgs, roles and claims behind AuthProvider; identical claim shape, no network",
+    "failure_mode": "sign-in outage blocks new sessions but not already-loaded dispatcher work; Firestore is rejected as the ping store (write amplification, no SQL rollups) and is used only for identity and small config documents",
+    "secrets": ["FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL"]
+  },
+  {
+    "id": "INT-003",
+    "name": "frontend_design",
+    "skill": "frontend_design",
+    "order": 5,
+    "owns": "design tokens, component library, dashboard shell, empty/loading/error/stale states",
+    "consumes": ["07-kpis.json (panels and units)", "02-domain.md (access matrix)"],
+    "depends_on": ["INT-002"],
+    "blocking_prompt": false,
+    "deferred_until": null,
+    "fallback": "seeded token set with unstyled tables and native controls; shell and states ship first",
+    "failure_mode": "token bypass causes visual drift, never wrong numbers — components receive values, they never compute a KPI",
+    "secrets": []
+  },
+  {
+    "id": "INT-004",
+    "name": "google-maps-platform",
+    "skill": "google-maps-platform",
+    "order": 6,
+    "owns": "travel-time matrix, geocoding cache, map rendering, viewport subscriptions",
+    "consumes": ["04-algorithms.md (ALG-005, ALG-006, ALG-007)", "06-data-realtime.md (fan-out, privacy)"],
+    "depends_on": ["INT-001", "INT-003"],
+    "blocking_prompt": true,
+    "deferred_until": "phase P2 (AP-025)",
+    "fallback": "local haversine x 1.25 road factor behind TravelMatrix, cached polylines, SVG route sketch; map tab hidden until resolved",
+    "failure_mode": "quota exhaustion degrades ETA labels to approximations with a visible marker; invalid key keeps the fallback matrix so scheduling, carpools and routes still publish; geocoding gaps need manual site entry",
+    "secrets": ["GOOGLE_MAPS_API_KEY"]
+  }
+]
