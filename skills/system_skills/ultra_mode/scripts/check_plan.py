@@ -84,6 +84,18 @@ class Report:
 
 
 # --------------------------------------------------------------------------- io
+def as_list(value) -> list:
+    """Artifacts are hand-edited; a wrong type must become a finding, never a traceback."""
+    return value if isinstance(value, list) else []
+
+
+def as_hours(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def read_text(path: str) -> str:
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -149,6 +161,14 @@ def check_manifest(obj, rep: Report) -> str:
         rep.error("M003", rel, "slug must be kebab-case, 2–49 chars")
     if obj.get("mode") != "ultra":
         rep.error("M003", rel, "mode must be 'ultra'")
+    declared = obj.get("required_kpi_classes")
+    if declared is not None:
+        if not isinstance(declared, list) or not declared:
+            rep.error("M007", rel, "required_kpi_classes must be a non-empty list")
+        else:
+            for klass in declared:
+                if klass not in KPI_CLASSES:
+                    rep.error("M007", rel, f"required_kpi_classes: '{klass}' is not a KPI class")
     digest = str(obj.get("brief_sha256", ""))
     if digest == "UNSET":
         rep.warn("M005", rel, "brief_sha256 is UNSET — pass --brief to ultra_init.py")
@@ -204,6 +224,7 @@ def check_action_points(aps, rep: Report) -> dict:
         if not isinstance(deps, list):
             rep.error("A008", where, f"{aid}: depends_on must be a list")
             deps = []
+        ap["depends_on"] = deps
         for dep in deps:
             if not AP_ID.match(str(dep)):
                 rep.error("A008", where, f"{aid}: dependency '{dep}' is not an AP id")
@@ -230,9 +251,9 @@ def check_action_points(aps, rep: Report) -> dict:
     # referential integrity, cycles, downhill rule
     edges = {}
     for aid, ap in info["ids"].items():
-        deps = [str(d) for d in ap.get("depends_on", []) if str(d) in info["ids"]]
+        deps = [str(d) for d in ap["depends_on"] if str(d) in info["ids"]]
         edges[aid] = deps
-        for dep in ap.get("depends_on", []):
+        for dep in ap["depends_on"]:
             if str(dep) not in info["ids"]:
                 rep.error("A013", rel, f"{aid}: depends on unknown point {dep}")
     for cyc in find_cycles(edges):
@@ -370,17 +391,20 @@ def check_integrations(items, rep: Report) -> int:
         secrets = it.get("secrets", [])
         if not isinstance(secrets, list):
             rep.error("I008", where, f"{iid}: secrets must be a list of env names")
-        else:
-            for name in secrets:
-                if not ENV_NAME.match(str(name)):
-                    rep.error("I008", where, f"{iid}: '{name}' is not an ENV_VAR name")
-            if blocking and not secrets:
-                rep.warn("I008", where, f"{iid}: blocks for input but declares no secret")
+            secrets = []
+        it["secrets"] = secrets
+        for name in secrets:
+            if not ENV_NAME.match(str(name)):
+                rep.error("I008", where, f"{iid}: '{name}' is not an ENV_VAR name")
+        if blocking and not secrets:
+            rep.warn("I008", where, f"{iid}: blocks for input but declares no secret")
         deps = it.get("depends_on", [])
         if not isinstance(deps, list):
             rep.error("I009", where, f"{iid}: depends_on must be a list")
+            deps = []
+        it["depends_on"] = deps
     for iid, it in ids.items():
-        for dep in it.get("depends_on", []) or []:
+        for dep in it["depends_on"]:
             other = ids.get(str(dep))
             if other is None:
                 rep.error("I009", rel, f"{iid}: depends on unknown integration {dep}")
@@ -389,7 +413,7 @@ def check_integrations(items, rep: Report) -> int:
                     rep.error("I010", rel,
                               f"{iid} (order {it['order']}) depends on {dep} "
                               f"(order {other['order']}) — order must follow dependencies")
-    edges = {i: [str(d) for d in (it.get("depends_on") or [])] for i, it in ids.items()}
+    edges = {i: [str(d) for d in it["depends_on"]] for i, it in ids.items()}
     for cyc in find_cycles(edges):
         rep.error("I011", rel, "integration dependency cycle: " + " -> ".join(cyc))
     if not ids:
@@ -442,7 +466,14 @@ def check_kpis(items, ap_info: dict, required_classes, rep: Report) -> int:
         panels = kpi.get("panels", [])
         if not isinstance(panels, list) or not panels:
             rep.error("K006", where, f"{kid}: at least one panel must consume it")
-        for aid in kpi.get("depends_on_aps", []) or []:
+            panels = as_list(panels)
+        kpi["panels"] = panels
+        deps = kpi.get("depends_on_aps", [])
+        if not isinstance(deps, list):
+            rep.error("K007", where, f"{kid}: depends_on_aps must be a list")
+            deps = []
+        kpi["depends_on_aps"] = deps
+        for aid in deps:
             if str(aid) not in ap_info["ids"]:
                 rep.error("K007", where, f"{kid}: depends on unknown point {aid}")
     for klass in required_classes:
@@ -489,7 +520,7 @@ def check_strict(docs: dict, ap_info: dict, kpis, ints, manifest, rep: Report) -
                 rep.error("S002", "03-action-points.json", f"strict: {aid} needs {field}")
     if isinstance(kpis, list):
         for kpi in kpis:
-            if isinstance(kpi, dict) and len(kpi.get("panels", []) or []) < 1:
+            if isinstance(kpi, dict) and len(as_list(kpi.get("panels"))) < 1:
                 rep.error("S003", "07-kpis.json",
                           f"strict: {kpi.get('id')} has no consuming panel")
     if isinstance(ints, list):
@@ -513,8 +544,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true", help="delivery-hygiene checks")
     parser.add_argument("--json", action="store_true", help="machine-readable findings")
     parser.add_argument("--brief", help="brief file to verify against manifest.brief_sha256")
-    parser.add_argument("--require-classes", default=",".join(DEFAULT_REQUIRED_CLASSES),
-                        help="comma-separated KPI classes that must exist")
+    parser.add_argument("--require-classes", default=None,
+                        help="comma-separated KPI classes that must exist "
+                             "(default: manifest required_kpi_classes, else "
+                             + ",".join(DEFAULT_REQUIRED_CLASSES) + ")")
     parser.add_argument("--max-findings", type=int, default=40)
     args = parser.parse_args(argv)
 
@@ -559,7 +592,12 @@ def main(argv: list[str] | None = None) -> int:
     ints = read_json(os.path.join(root, "05-integrations.json"), "05-integrations.json", rep)
     n_int = check_integrations(ints, rep)
     kpis = read_json(os.path.join(root, "07-kpis.json"), "07-kpis.json", rep)
-    required = tuple(c.strip() for c in args.require_classes.split(",") if c.strip())
+    if args.require_classes:
+        required = tuple(c.strip() for c in args.require_classes.split(",") if c.strip())
+    elif isinstance(manifest, dict) and isinstance(manifest.get("required_kpi_classes"), list):
+        required = tuple(str(c).strip() for c in manifest["required_kpi_classes"])
+    else:
+        required = DEFAULT_REQUIRED_CLASSES
     n_kpi = check_kpis(kpis, ap_info, required, rep)
     check_execution(docs.get("08-execution.md", ""), ap_info, rep)
     if args.strict:

@@ -66,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: slug normalised to '{slug}'")
 
     root = os.path.abspath(args.dir)
+    if os.path.exists(root) and not os.path.isdir(root):
+        print(f"refused: {root} exists and is not a directory", file=sys.stderr)
+        return 2
     manifest_path = os.path.join(root, "manifest.json")
     exists = os.path.isdir(root)
     existing_manifest = None
@@ -75,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
                 existing_manifest = json.load(fh)
         except (OSError, json.JSONDecodeError):
             existing_manifest = None
+    if not isinstance(existing_manifest, dict):
+        existing_manifest = None  # a corrupt or foreign manifest must not crash the scaffold
     if exists and existing_manifest is None and os.listdir(root) and not args.force:
         print(f"refused: {root} exists and is not an ultra-mode plan (use --force)", file=sys.stderr)
         return 2

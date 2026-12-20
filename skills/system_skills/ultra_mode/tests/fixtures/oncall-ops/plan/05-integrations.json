@@ -1,0 +1,40 @@
+[
+  {
+    "id": "INT-001",
+    "name": "Postgres 16",
+    "skill": "db-migration",
+    "order": 1,
+    "owns": "system of record: rota, tickets, ledgers, rollups",
+    "consumes": [
+      "02-domain.md"
+    ],
+    "depends_on": [],
+    "blocking_prompt": false,
+    "deferred_until": null,
+    "fallback": "SQLite behind the same repository interface in dev and CI",
+    "failure_mode": "no partitioning above 20M tickets; rollup queries exceed budget",
+    "secrets": [
+      "DATABASE_URL"
+    ]
+  },
+  {
+    "id": "INT-002",
+    "name": "firebase-integration-rpc",
+    "skill": "firebase-integration-rpc",
+    "order": 2,
+    "owns": "sign-in, sessions, claims (org_id, role, group_ids)",
+    "consumes": [
+      "02-domain.md"
+    ],
+    "depends_on": [
+      "INT-001"
+    ],
+    "blocking_prompt": true,
+    "deferred_until": "phase P1 (AP-006)",
+    "fallback": "DevAuth with seeded roles and groups, identical claims shape",
+    "failure_mode": "sign-in outage blocks new sessions only; loaded rotas stay readable",
+    "secrets": [
+      "FIREBASE_PROJECT_ID"
+    ]
+  }
+]

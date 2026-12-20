@@ -53,6 +53,37 @@ python3 ../../scripts/check_plan.py plan --strict
 python3 ../../scripts/board.py plan --check
 ```
 
+If a brief has none of the default KPI classes (`distance`, `efficiency`, `fairness`,
+`utilization`), declare its own in `manifest.json → required_kpi_classes`; the checker then enforces
+those instead. The fleet example uses the defaults; the on-call fixture declares
+`fairness, utilization, timeliness, cost` and has no distance KPI at all.
+
+## Tests
+
+The skill's rules are enforced by code, so the code is tested like product code.
+
+```bash
+skills/system_skills/ultra_mode/tests/run.sh                      # 60 tests, stdlib only
+python3 -m unittest discover -s skills/system_skills/ultra_mode/tests -p 'test_*.py'
+```
+
+| Suite | What it holds down |
+|---|---|
+| `ExamplePlan` | the reference plan still passes strict, JSON counts, board current, output deterministic |
+| `Scaffold` | 9 artifacts, brief hash pinned, idempotent, `--force` identity, refuses foreign dirs and missing briefs |
+| `ActionPoints` | uphill edges, cycles, self-edges, duplicate ids, missing oracles/proofs/estimates, unknown deps |
+| `Algorithms` | AP without a section, section pointing at a non-algorithm point, missing fields, thin fairness rule |
+| `Integrations` | order vs dependencies, blocking prompt without a deferred phase, duplicate order, bad secret names |
+| `Kpis` | required classes, unknown point refs, non-table sources, missing panels, empty catalogue |
+| `Execution` | missing phase sections, placeholders and strict-only sections |
+| `Inputs` | missing dir → 2, malformed JSON, missing manifest, brief drift, thin artifacts |
+| `Board` | stale detection, partial plans, stdout purity, determinism |
+| `CrashSafety` | 20 malformed-plan mutations must be reported, never raise (`check` and `board`) |
+| `Generality` | a non-logistics plan is buildable; declared KPI classes replace the defaults |
+
+The suite uses fixtures rather than mocks: `tests/fixtures/oncall-ops/` is a complete, independent
+plan in a different domain. If the contract drifts, both plans break.
+
 ## Wiring it into the AI OS
 
 Two small edits make a project treat this tree as first-class. Both are additive and safe to skip —

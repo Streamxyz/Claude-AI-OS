@@ -44,7 +44,8 @@ executes that plan point by point with evidence. Code written before the plan pa
 7. **Data & realtime** → `06-data-realtime.md`. Schema, event envelope, idempotency, latency budget,
    retention, PII scope (`references/realtime-and-analytics.md`).
 8. **KPIs** → `07-kpis.json`. Formula, unit, source table, refresh, panel. A KPI without a formula
-   is a vibe.
+   is a vibe. If the brief has none of the default classes, declare its own in
+   `manifest.json → required_kpi_classes`.
 9. **Execution** → `08-execution.md`. Phases by priority, gates per phase, risk register, rollback,
    and the first experiment that could disprove the plan.
 10. **Validate**: `check_plan.py --strict` exits 0. Only then execute, point by point, gates green,
@@ -87,4 +88,5 @@ vendor SDKs (maps, auth, storage) → analytics → deploy`
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/check_plan.py plan --strict   # 0 = plan is buildable
 python3 ${CLAUDE_SKILL_DIR}/scripts/board.py plan --check         # 0 = board matches the plan
+${CLAUDE_SKILL_DIR}/tests/run.sh                                  # 0 = every rule still enforced
 ```

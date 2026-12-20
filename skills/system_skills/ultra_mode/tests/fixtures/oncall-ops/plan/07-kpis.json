@@ -1,0 +1,78 @@
+[
+  {
+    "id": "KPI-001",
+    "name": "SLA attainment",
+    "class": "timeliness",
+    "formula": "sum(resolved_in_window) / nullif(sum(tickets), 0) * 100",
+    "unit": "%",
+    "source": "ticket",
+    "refresh": "hourly",
+    "panels": [
+      "sla-dashboard"
+    ],
+    "depends_on_aps": [
+      "AP-008",
+      "AP-009"
+    ]
+  },
+  {
+    "id": "KPI-002",
+    "name": "On-call fairness Gini",
+    "class": "fairness",
+    "formula": "gini(oncall_score) per group per quarter",
+    "unit": "index 0-1",
+    "source": "quota_ledger",
+    "refresh": "weekly",
+    "panels": [
+      "fairness-panel"
+    ],
+    "depends_on_aps": [
+      "AP-004"
+    ]
+  },
+  {
+    "id": "KPI-003",
+    "name": "Pharmacist utilisation",
+    "class": "utilization",
+    "formula": "sum(busy_minutes) / nullif(sum(available_minutes), 0) * 100",
+    "unit": "%",
+    "source": "ticket",
+    "refresh": "daily",
+    "panels": [
+      "ops-dashboard"
+    ],
+    "depends_on_aps": [
+      "AP-009"
+    ]
+  },
+  {
+    "id": "KPI-004",
+    "name": "Overtime cost",
+    "class": "cost",
+    "formula": "sum(overtime_hours * hourly_rate)",
+    "unit": "EUR",
+    "source": "assignment",
+    "refresh": "weekly",
+    "panels": [
+      "cost-panel"
+    ],
+    "depends_on_aps": [
+      "AP-009"
+    ]
+  },
+  {
+    "id": "KPI-005",
+    "name": "Open ticket wait p95",
+    "class": "reliability",
+    "formula": "p95(now() - created_at) where status = open",
+    "unit": "minutes",
+    "source": "ticket",
+    "refresh": "every minute",
+    "panels": [
+      "ops-dashboard"
+    ],
+    "depends_on_aps": [
+      "AP-008"
+    ]
+  }
+]

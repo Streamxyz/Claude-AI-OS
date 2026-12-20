@@ -1,0 +1,17 @@
+{
+  "slug": "oncall-ops",
+  "title": "Pharmacy on-call rota and ticket allocation",
+  "mode": "ultra",
+  "version": 1,
+  "created": "2026-12-20",
+  "brief_sha256": "7f67971f617909fff41a3b7bbb80494afde9854728b6790b0b07961786d45798",
+  "brief_path": "brief.md",
+  "skill": "ultra_mode",
+  "skill_version": "1.0.0",
+  "required_kpi_classes": [
+    "fairness",
+    "utilization",
+    "timeliness",
+    "cost"
+  ]
+}

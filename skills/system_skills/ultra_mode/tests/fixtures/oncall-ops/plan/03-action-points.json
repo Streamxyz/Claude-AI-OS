@@ -1,0 +1,283 @@
+[
+  {
+    "id": "AP-001",
+    "title": "Core schema and tenant repository guard",
+    "kind": "data",
+    "domain": "platform",
+    "priority": "P0",
+    "depends_on": [],
+    "owner": "migrator",
+    "estimate_h": 6,
+    "scope": [
+      "db/migrations/0001_core.sql",
+      "src/db/repository.py"
+    ],
+    "proof": "pytest -q tests/db -k tenancy",
+    "oracle": "a second-tenant probe returns zero rows from every repository method",
+    "rollback": "additive migrations with 0001_down.sql",
+    "risk": "high"
+  },
+  {
+    "id": "AP-002",
+    "title": "Rota model, slots and rule configuration",
+    "kind": "data",
+    "domain": "rota",
+    "priority": "P0",
+    "depends_on": [
+      "AP-001"
+    ],
+    "owner": "implementer",
+    "estimate_h": 4,
+    "scope": [
+      "src/rota/models.py"
+    ],
+    "proof": "pytest -q tests/rota -k model",
+    "oracle": "a published rota resolves every slot to one rule version, and rule edits never mutate published slots",
+    "rollback": "flag rota_model_off",
+    "risk": "medium"
+  },
+  {
+    "id": "AP-003",
+    "title": "Rota constraint solver",
+    "kind": "algorithm",
+    "domain": "rota",
+    "priority": "P0",
+    "depends_on": [
+      "AP-002"
+    ],
+    "owner": "implementer",
+    "estimate_h": 9,
+    "scope": [
+      "src/rota/solver.py"
+    ],
+    "proof": "pytest -q tests/rota/test_solver_props.py",
+    "oracle": "8-week horizon: zero rest or night-cap violations, every slot covered, reproducible from the seed",
+    "rollback": "publish draft only; flag rota_solver_off",
+    "risk": "high"
+  },
+  {
+    "id": "AP-004",
+    "title": "On-call fairness allocator",
+    "kind": "algorithm",
+    "domain": "fairness",
+    "priority": "P0",
+    "depends_on": [
+      "AP-002"
+    ],
+    "owner": "implementer",
+    "estimate_h": 8,
+    "scope": [
+      "src/fairness/allocate.py"
+    ],
+    "proof": "pytest -q tests/fairness/test_allocator.py",
+    "oracle": "after allocation: on-call spread 1 or less per group, Gini 0.15 or less, zero legality violations",
+    "rollback": "previous rota stays authoritative; flag fairness_off",
+    "risk": "high"
+  },
+  {
+    "id": "AP-005",
+    "title": "Ticket assignment by skill and current load",
+    "kind": "algorithm",
+    "domain": "tickets",
+    "priority": "P0",
+    "depends_on": [
+      "AP-002"
+    ],
+    "owner": "implementer",
+    "estimate_h": 7,
+    "scope": [
+      "src/tickets/assign.py"
+    ],
+    "proof": "pytest -q tests/tickets/test_assign_props.py",
+    "oracle": "1000 instances: skill always satisfied, no worker above the load cap, wait p95 no worse than greedy",
+    "rollback": "assignment_strategy flag",
+    "risk": "high"
+  },
+  {
+    "id": "AP-006",
+    "title": "Authentication, claims and role enforcement",
+    "kind": "security",
+    "domain": "platform",
+    "priority": "P1",
+    "depends_on": [
+      "AP-001"
+    ],
+    "owner": "implementer",
+    "estimate_h": 6,
+    "scope": [
+      "src/auth/"
+    ],
+    "proof": "pytest -q tests/security",
+    "rollback": "DevAuth behind auth_provider=local",
+    "risk": "high"
+  },
+  {
+    "id": "AP-007",
+    "title": "API surface for rota, tickets and fairness",
+    "kind": "api",
+    "domain": "platform",
+    "priority": "P1",
+    "depends_on": [
+      "AP-003",
+      "AP-005",
+      "AP-006"
+    ],
+    "owner": "implementer",
+    "estimate_h": 8,
+    "scope": [
+      "src/api/"
+    ],
+    "proof": "pytest -q tests/api",
+    "rollback": "versioned under /v1",
+    "risk": "medium"
+  },
+  {
+    "id": "AP-008",
+    "title": "SLA breach detection and events",
+    "kind": "realtime",
+    "domain": "sla",
+    "priority": "P1",
+    "depends_on": [
+      "AP-002",
+      "AP-005"
+    ],
+    "owner": "implementer",
+    "estimate_h": 5,
+    "scope": [
+      "src/sla/detect.py"
+    ],
+    "proof": "pytest -q tests/sla",
+    "rollback": "detector flag; tickets unaffected",
+    "risk": "medium"
+  },
+  {
+    "id": "AP-009",
+    "title": "Hourly rollups and KPI API",
+    "kind": "analytics",
+    "domain": "reporting",
+    "priority": "P1",
+    "depends_on": [
+      "AP-006",
+      "AP-008"
+    ],
+    "owner": "implementer",
+    "estimate_h": 7,
+    "scope": [
+      "src/analytics/"
+    ],
+    "proof": "make reconcile",
+    "rollback": "rollups are derived; drop and recompute",
+    "risk": "high"
+  },
+  {
+    "id": "AP-010",
+    "title": "Rota board with version diff preview",
+    "kind": "ui",
+    "domain": "rota",
+    "priority": "P2",
+    "depends_on": [
+      "AP-007"
+    ],
+    "owner": "implementer",
+    "estimate_h": 8,
+    "scope": [
+      "web/src/rota/"
+    ],
+    "proof": "pytest -q tests/e2e/test_rota_board.py",
+    "rollback": "board read-only mode",
+    "risk": "medium"
+  },
+  {
+    "id": "AP-011",
+    "title": "Fairness and SLA dashboard",
+    "kind": "ui",
+    "domain": "reporting",
+    "priority": "P2",
+    "depends_on": [
+      "AP-009",
+      "AP-010"
+    ],
+    "owner": "implementer",
+    "estimate_h": 7,
+    "scope": [
+      "web/src/dashboard/"
+    ],
+    "proof": "pytest -q tests/e2e/test_dashboard.py",
+    "rollback": "panel flags",
+    "risk": "low"
+  },
+  {
+    "id": "AP-012",
+    "title": "Weekly fairness report export",
+    "kind": "analytics",
+    "domain": "reporting",
+    "priority": "P3",
+    "depends_on": [
+      "AP-009"
+    ],
+    "owner": "implementer",
+    "estimate_h": 4,
+    "scope": [
+      "src/exports/"
+    ],
+    "proof": "pytest -q tests/exports",
+    "rollback": "disable the export scheduler",
+    "risk": "low"
+  },
+  {
+    "id": "AP-013",
+    "title": "Notification and escalation outbox",
+    "kind": "ops",
+    "domain": "sla",
+    "priority": "P3",
+    "depends_on": [
+      "AP-008"
+    ],
+    "owner": "implementer",
+    "estimate_h": 5,
+    "scope": [
+      "src/notify/"
+    ],
+    "proof": "pytest -q tests/notify",
+    "rollback": "dry-run drain",
+    "risk": "low"
+  },
+  {
+    "id": "AP-014",
+    "title": "Escalation policy editor",
+    "kind": "ui",
+    "domain": "sla",
+    "priority": "P3",
+    "depends_on": [
+      "AP-007"
+    ],
+    "owner": "implementer",
+    "estimate_h": 6,
+    "scope": [
+      "web/src/policies/"
+    ],
+    "proof": "pytest -q tests/e2e/test_policies.py",
+    "rollback": "editor read-only",
+    "risk": "low"
+  },
+  {
+    "id": "AP-015",
+    "title": "Load drill and deploy runbook",
+    "kind": "ops",
+    "domain": "platform",
+    "priority": "P3",
+    "depends_on": [
+      "AP-008",
+      "AP-009"
+    ],
+    "owner": "implementer",
+    "estimate_h": 6,
+    "scope": [
+      "ops/",
+      "docs/runbook.md"
+    ],
+    "proof": "make drill",
+    "rollback": "blue-green deploy",
+    "risk": "medium"
+  }
+]
